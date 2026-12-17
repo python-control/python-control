@@ -1343,7 +1343,6 @@ def test_no_pandas():
         resp.to_pandas()
 
 
-# https://github.com/python-control/python-control/issues/1014
 def test_step_info_single_row_response():
     """A SISO response with an explicit output axis is still a single trace."""
     timepts = np.arange(5.)
@@ -1352,6 +1351,7 @@ def test_step_info_single_row_response():
         response, timepts)
 
 
+# https://github.com/python-control/python-control/issues/1014
 def test_step_info_nonstep():
     # Pass a constant input
     timepts = np.linspace(0, 10, endpoint=False)
