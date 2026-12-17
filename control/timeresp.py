@@ -1663,7 +1663,7 @@ def step_info(
         except ValueError:
             raise ValueError(errmsg)
         if Yout.ndim == 1 or (Yout.ndim == 2 and Yout.shape[0] == 1):
-            Yout = Yout[np.newaxis, np.newaxis, :]
+            Yout = Yout.reshape(1, 1, -1)
             retsiso = True
         elif Yout.ndim == 3:
             retsiso = False
