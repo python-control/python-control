@@ -493,9 +493,8 @@ def eigensys_realization(arg, r, m=None, n=None, dt=True, transpose=False):
     >>> sysd, _ = ct.eigensys_realization(response, r=1)
     """
     if isinstance(arg, TimeResponseData):
-        YY = np.array(arg.outputs, ndmin=3)
-        if arg.transpose:
-            YY = np.transpose(YY)
+        # Use the stored response before squeezing or moving the time axis.
+        YY = np.array(arg.y, ndmin=3)
     else:
         YY = np.array(arg, ndmin=3)
         if transpose:
@@ -527,7 +526,7 @@ def eigensys_realization(arg, r, m=None, n=None, dt=True, transpose=False):
     Ar = Sigma_inv @ Ur.T @ Hl @ Vhr.T @ Sigma_inv
     Br = Sigma_inv @ Ur.T @ Hf[:, 0:p]*dt # dt scaling for unit-area impulse
     Cr = Hf[0:q, :] @ Vhr.T @ Sigma_inv
-    Dr = YY[:, :, 0]
+    Dr = YY[:, :, 0] * dt  # same unit-area impulse scaling as Br
 
     return StateSpace(Ar, Br, Cr, Dr, dt), S
 
