@@ -243,6 +243,32 @@ class TestModelsimp:
         np.testing.assert_allclose(
             Mtrue_scaled, Mcomp_scaled, rtol=1e-6, atol=1e-8)
 
+    @pytest.mark.parametrize("transpose", [False, True])
+    @pytest.mark.parametrize("squeeze", [False, True])
+    @pytest.mark.parametrize("noutputs", [1, 3])
+    def test_era_response_axes(self, transpose, squeeze, noutputs):
+        # Presentation options must not change the identified channels.
+        sys = StateSpace([[0.5]], [[1., 2.]], [[1.], [3.], [4.]][:noutputs],
+                         np.zeros((noutputs, 2)), True)
+        time = np.arange(9)
+        response = impulse_response(sys, time, transpose=transpose,
+                                    squeeze=squeeze)
+        model, _ = eigensys_realization(response, r=1)
+        assert (model.noutputs, model.ninputs) == (noutputs, 2)
+        np.testing.assert_allclose(impulse_response(model, time).y, response.y)
+
+    @pytest.mark.parametrize("as_array", [False, True])
+    def test_era_feedthrough(self, as_array):
+        # A unit-area impulse scales the first sample as well as the tail.
+        dt = 0.25
+        sys = StateSpace([[0.5]], [[1.]], [[2.]], [[0.75]], dt)
+        time = np.arange(9) * dt
+        response = impulse_response(sys, time)
+        data = response.outputs if as_array else response
+        model, _ = eigensys_realization(data, r=1, dt=dt)
+        np.testing.assert_allclose(model.D, sys.D)
+        np.testing.assert_allclose(impulse_response(model, time).y, response.y)
+
     def testERASignature(self):
 
         # test siso
