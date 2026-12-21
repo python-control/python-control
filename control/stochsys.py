@@ -226,11 +226,19 @@ def dlqe(*args, symmetric_kwargs=None, **kwargs):
     symmetric_kwargs : dict, optional
         Keyword arguments passed to `scipy.linalg.issymmetric` or
         `scipy.linalg.ishermitian`.
+    return_filter_form : bool, optional
+        If True, return the filter (measurement update) gain
+        M = P C^T (C P C^T + RN)^{-1} instead of the predictor gain
+        L = A M.  Use this form to update the estimate with the current
+        measurement, x_e[n] + M (y[n] - C x_e[n] - D u[n]).  Unlike
+        recovering M from L, it does not require A to be invertible.
+        Default is False.
 
     Returns
     -------
     L : 2D array
-        Kalman estimator gain.
+        Kalman estimator gain (the filter gain M if `return_filter_form`
+        is True).
     P : 2D array
         Solution to Riccati equation.
 
@@ -239,11 +247,13 @@ def dlqe(*args, symmetric_kwargs=None, **kwargs):
             A P + P A^T - (P C^T + G N) R^{-1}  (C P + N^T G^T) + G Q G^T = 0
 
     E : 1D array
-        Eigenvalues of estimator poles eig(A - L C).
+        Eigenvalues of estimator poles eig(A - L C).  These are the same
+        for both gain forms.
 
     Examples
     --------
     >>> L, P, E = dlqe(A, G, C, QN, RN)                         # doctest: +SKIP
+    >>> M, P, E = dlqe(sys, QN, RN, return_filter_form=True)    # doctest: +SKIP
     >>> L, P, E = dlqe(A, G, C, QN, RN, NN)                     # doctest: +SKIP
 
     See Also
@@ -256,8 +266,9 @@ def dlqe(*args, symmetric_kwargs=None, **kwargs):
     # Process the arguments and figure out what inputs we received
     #
 
-    # Get the method to use (if specified as a keyword)
+    # Get the method and gain form to use (if specified as keywords)
     method = kwargs.pop('method', None)
+    return_filter_form = kwargs.pop('return_filter_form', False)
     if kwargs:
         raise TypeError("unrecognized keyword(s): ", str(kwargs))
 
@@ -306,6 +317,10 @@ def dlqe(*args, symmetric_kwargs=None, **kwargs):
     # Compute the result (dimension and symmetry checking done in dare())
     P, E, LT = dare(A.T, C.T, G @ QN @ G.T, RN, method=method,
                     _Bs="C", _Qs="QN", _Rs="RN", _Ss="NN", symmetric_kwargs=symmetric_kwargs)
+    if return_filter_form:
+        # M = P C^T (C P C^T + RN)^{-1}, solved directly so A may be singular
+        M = np.linalg.solve((C @ P @ C.T + RN).T, C @ P.T).T
+        return M, P, E
     return LT.T, P, E
 
 
