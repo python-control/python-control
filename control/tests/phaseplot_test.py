@@ -323,6 +323,31 @@ def test_basic_phase_plots(savefigs=False):
         plt.savefig('phaseplot-invpend-streamplot.png')
 
 
+# Make sure separatrices are computed using real eigenvectors (gh-1252)
+@pytest.mark.usefixtures('mplcleanup')
+def test_separatrices_no_complex_warning(monkeypatch):
+    # As of NumPy 2.5, np.linalg.eig always returns complex arrays; force
+    # this behavior here so that the test is effective for all versions
+    eig = np.linalg.eig
+
+    def complex_eig(a):
+        evals, evecs = eig(a)
+        return evals.astype(complex), evecs.astype(complex)
+
+    monkeypatch.setattr(np.linalg, 'eig', complex_eig)
+
+    # Saddle point => both stable and unstable separatrices
+    sys = ct.ss([[0, 1], [1, 0]], [[0], [1]], np.eye(2), 0)
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        out = pp.separatrices(sys, [-2, 2, -2, 2])
+
+    assert len(out) == 4
+    for line in out:
+        assert np.isrealobj(line.get_xdata())
+        assert np.isrealobj(line.get_ydata())
+
+
 if __name__ == "__main__":
     #
     # Interactive mode: generate plots for manual viewing
