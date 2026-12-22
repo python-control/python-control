@@ -133,6 +133,53 @@ def test_DLQE(method):
     L, P, poles = dlqe(A, G, C, QN, RN, method=method)
     check_DLQE(L, P, poles, G, QN, RN)
 
+@pytest.mark.parametrize("method", [None,
+                                    pytest.param('slycot', marks=pytest.mark.slycot),
+                                    'scipy'])
+def test_dlqe_return_filter_form(method):
+    # Scalar case with A = 0: P = G QN G = 1, so the predictor gain is 0
+    # but the filter gain is P / (P + RN) = 0.5
+    L, P, E = dlqe(0., 1., 1., 1., 1., method=method)
+    M, P_f, E_f = dlqe(0., 1., 1., 1., 1., method=method,
+                       return_filter_form=True)
+    np.testing.assert_almost_equal(L, [[0.]])
+    np.testing.assert_almost_equal(M, [[0.5]])
+    np.testing.assert_almost_equal(P_f, P)
+    np.testing.assert_almost_equal(E_f, E)
+
+    # Singular A: compare with the steady state of the Kalman filter
+    # covariance recursion, which does not use the Riccati solver
+    A = np.array([[0., 1.], [0., 0.5]])
+    G = np.eye(2)
+    C = np.array([[1., 0.]])
+    QN = np.diag([0.1, 0.2])
+    RN = np.array([[0.5]])
+    P_iter = np.eye(2)
+    for _ in range(500):
+        S = C @ P_iter @ C.T + RN
+        P_iter = A @ (P_iter - P_iter @ C.T @ np.linalg.solve(S, C @ P_iter)) \
+            @ A.T + G @ QN @ G.T
+    M_iter = P_iter @ C.T @ np.linalg.inv(C @ P_iter @ C.T + RN)
+
+    L, P, E = dlqe(A, G, C, QN, RN, method=method)
+    M, P_f, E_f = dlqe(A, G, C, QN, RN, method=method,
+                       return_filter_form=True)
+    np.testing.assert_allclose(M, M_iter, atol=1e-10)
+    np.testing.assert_allclose(L, A @ M, atol=1e-10)
+    np.testing.assert_allclose(P_f, P)
+    np.testing.assert_allclose(E_f, E)
+
+    # The option also works with a state space system and through lqe()
+    dsys = ct.ss(A, G, C, 0, dt=True)
+    M_sys, _, _ = dlqe(dsys, QN, RN, method=method, return_filter_form=True)
+    M_lqe, _, _ = lqe(dsys, QN, RN, method=method, return_filter_form=True)
+    np.testing.assert_allclose(M_sys, M)
+    np.testing.assert_allclose(M_lqe, M)
+
+    # Not available for continuous-time lqe()
+    with pytest.raises(TypeError, match="unrecognized keyword"):
+        lqe(A, G, C, QN, RN, return_filter_form=True)
+
 def test_lqe_discrete():
     """Test overloading of lqe operator for discrete-time systems"""
     csys = ct.rss(2, 1, 1)
