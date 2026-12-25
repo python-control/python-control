@@ -1643,6 +1643,24 @@ def step_info(
     if kwargs:
         raise TypeError("unrecognized keyword(s): ", str(kwargs))
 
+    # Validate the thresholds used for the settling and rise time calculations
+    if not np.isscalar(SettlingTimeThreshold) or \
+            not np.isfinite(SettlingTimeThreshold) or SettlingTimeThreshold <= 0:
+        raise ValueError(
+            "SettlingTimeThreshold must be a positive, finite number; "
+            f"got {SettlingTimeThreshold}")
+    try:
+        rise_lower, rise_upper = RiseTimeLimits
+    except (TypeError, ValueError):
+        raise ValueError(
+            "RiseTimeLimits must be a pair (lower_threshold, upper_threshold); "
+            f"got {RiseTimeLimits}") from None
+    if not (np.isfinite(rise_lower) and np.isfinite(rise_upper)) or \
+            not 0 <= rise_lower < rise_upper:
+        raise ValueError(
+            "RiseTimeLimits must satisfy 0 <= lower_threshold < "
+            f"upper_threshold; got {RiseTimeLimits}")
+
     if isinstance(sysdata, (StateSpace, TransferFunction, NonlinearIOSystem)):
         T, Yout = step_response(
             sysdata, T, timepts_num=T_num, squeeze=False, params=params)

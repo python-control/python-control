@@ -1483,3 +1483,31 @@ def test_timeresp_aliases():
 
     with pytest.raises(TypeError, match="unrecognized keyword"):
         ct.step_info(sys, timepts, unknown=True)
+
+
+@pytest.mark.parametrize("threshold", [0, -0.1, np.nan, np.inf])
+def test_step_info_invalid_settling_threshold(threshold):
+    sys = ct.tf([1], [1, 1])
+    with pytest.raises(ValueError, match="SettlingTimeThreshold"):
+        ct.step_info(sys, SettlingTimeThreshold=threshold)
+
+
+@pytest.mark.parametrize("limits", [
+    (0.9, 0.1),     # reversed
+    (0.5, 0.5),     # equal
+    (-0.1, 0.9),    # negative lower limit
+    (0.1, np.nan),
+    (0.1,),         # wrong length
+    0.5,            # not a pair
+])
+def test_step_info_invalid_rise_time_limits(limits):
+    sys = ct.tf([1], [1, 1])
+    with pytest.raises(ValueError, match="RiseTimeLimits"):
+        ct.step_info(sys, RiseTimeLimits=limits)
+
+
+def test_step_info_valid_thresholds():
+    sys = ct.tf([1], [1, 1])
+    info = ct.step_info(sys, SettlingTimeThreshold=0.05, RiseTimeLimits=(0.2, 0.8))
+    assert info['RiseTime'] > 0
+    assert info['SettlingTime'] > 0
