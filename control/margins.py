@@ -299,7 +299,9 @@ def stability_margins(sysdata, returnall=False, epsw=0.0, method='best'):
             if sys.isctime():
                 sys = frdata.FRD(sys, omega_sys)
             else:
-                omega_sys = omega_sys[omega_sys < np.pi / sys.dt]
+                omega_sys = omega_sys[omega_sys <= np.pi / sys.dt]
+                if not np.isclose(omega_sys[-1], np.pi / sys.dt):
+                    omega_sys = np.append(omega_sys, np.pi / sys.dt)
                 sys = frdata.FRD(sys, omega_sys, smooth=True)
     elif method == 'best':
         # convert to FRD if anticipated numerical issues
@@ -309,7 +311,9 @@ def stability_margins(sysdata, returnall=False, epsw=0.0, method='best'):
                 "because of chance of numerical inaccuracy in 'poly' method.",
                 stacklevel=2)
                 omega_sys = freqplot._default_frequency_range(sys)
-                omega_sys = omega_sys[omega_sys < np.pi / sys.dt]
+                omega_sys = omega_sys[omega_sys <= np.pi / sys.dt]
+                if not np.isclose(omega_sys[-1], np.pi / sys.dt):
+                    omega_sys = np.append(omega_sys, np.pi / sys.dt)
                 sys = frdata.FRD(sys, omega_sys, smooth=True)
     elif method != 'poly':
         raise ValueError("method " + method + " unknown")
@@ -334,6 +338,13 @@ def stability_margins(sysdata, returnall=False, epsw=0.0, method='best'):
             # gain margin
             z, w_180 = _poly_z_real_crossing(*zargs, epsw=epsw)
             w180_resp = sys(z)
+            w_nyq = np.pi / sys.dt
+            if w_nyq >= epsw and not np.any(np.isclose(w_180, w_nyq)):
+                resp_nyq = sys(-1)
+                if (np.isfinite(resp_nyq) and np.real(resp_nyq) < 0
+                        and np.isclose(np.imag(resp_nyq), 0.0)):
+                    w_180 = np.append(w_180, w_nyq)
+                    w180_resp = np.append(w180_resp, resp_nyq)
 
             # phase margin
             z, wc = _poly_z_mag1_crossing(*zargs, epsw=epsw)
@@ -380,6 +391,14 @@ def stability_margins(sysdata, returnall=False, epsw=0.0, method='best'):
         w_180 = np.array(
             [sp.optimize.brentq(_arg, sys.omega[i], sys.omega[i+1])
              for i in widx])
+        if sys.isdtime(strict=True):
+            w_nyq = np.pi / sys.dt
+            if (w_nyq >= epsw and w_nyq <= sys.omega[-1] * (1 + 1e-12)
+                    and not np.any(np.isclose(w_180, w_nyq))):
+                resp_nyq = sys(1j * w_nyq)
+                if (np.isfinite(resp_nyq) and np.real(resp_nyq) < 0
+                        and np.isclose(np.imag(resp_nyq), 0.0)):
+                    w_180 = np.append(w_180, w_nyq)
         w180_resp = sys(1j * w_180)
 
         # Find all crossings, note that this depends on omega having
