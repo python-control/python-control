@@ -300,7 +300,7 @@ def stability_margins(sysdata, returnall=False, epsw=0.0, method='best'):
                 sys = frdata.FRD(sys, omega_sys)
             else:
                 omega_sys = omega_sys[omega_sys <= np.pi / sys.dt]
-                if not np.isclose(omega_sys[-1], np.pi / sys.dt):
+                if omega_sys.size == 0 or omega_sys[-1] < np.pi / sys.dt:
                     omega_sys = np.append(omega_sys, np.pi / sys.dt)
                 sys = frdata.FRD(sys, omega_sys, smooth=True)
     elif method == 'best':
@@ -312,7 +312,7 @@ def stability_margins(sysdata, returnall=False, epsw=0.0, method='best'):
                 stacklevel=2)
                 omega_sys = freqplot._default_frequency_range(sys)
                 omega_sys = omega_sys[omega_sys <= np.pi / sys.dt]
-                if not np.isclose(omega_sys[-1], np.pi / sys.dt):
+                if omega_sys.size == 0 or omega_sys[-1] < np.pi / sys.dt:
                     omega_sys = np.append(omega_sys, np.pi / sys.dt)
                 sys = frdata.FRD(sys, omega_sys, smooth=True)
     elif method != 'poly':
@@ -393,7 +393,7 @@ def stability_margins(sysdata, returnall=False, epsw=0.0, method='best'):
              for i in widx])
         if sys.isdtime(strict=True):
             w_nyq = np.pi / sys.dt
-            if (w_nyq >= epsw and w_nyq <= sys.omega[-1] * (1 + 1e-12)
+            if (w_nyq >= epsw and sys.omega[0] <= w_nyq <= sys.omega[-1]
                     and not np.any(np.isclose(w_180, w_nyq))):
                 resp_nyq = sys(1j * w_nyq)
                 if (np.isfinite(resp_nyq) and np.real(resp_nyq) < 0

@@ -524,3 +524,11 @@ def test_discrete_nyquist_gain_margin_returnall_and_frd_range():
     gm_r, _, _, wcg_r, _, _ = stability_margins(frd_restricted)
     assert np.isinf(gm_r)
     assert np.isnan(wcg_r)
+
+    # Multiple crossovers including Nyquist endpoint
+    den_m = np.polymul(np.polymul([1, -0.5], [1, 0.5]), [1, -0.8])
+    L_m = tf([1], den_m, 1)
+    gm_m, _, _, wcg_m, _, _ = stability_margins(L_m, returnall=True, method='poly')
+    assert len(wcg_m) == 2
+    assert_allclose(wcg_m[-1], np.pi)
+    assert_allclose(gm_m[-1], 1.35)
