@@ -481,3 +481,54 @@ def test_mimo_disk_margin_return_all():
         atol=0.1) # disk-based gain margin of 3.3 dB
     assert_allclose([DPMi[np.argmin(DMi)]], [21.26],\
         atol=0.1) # disk-based phase margin of 21.26 deg
+
+
+@pytest.mark.parametrize("method", ["best", "poly", "frd"])
+def test_discrete_nyquist_gain_margin(method):
+    """Discrete-time systems with L(-1) < 0 have a crossover at pi/dt."""
+    L = tf([1], [1, -1], 1)
+    gm, pm, sm, wcg, wcp, wsm = stability_margins(L, method=method)
+    assert_allclose(gm, 2.0)
+    assert_allclose(wcg, np.pi)
+
+    # Non-unit sampling period
+    L_dt = tf([1], [1, -1], 0.1)
+    gm_dt, _, _, wcg_dt, _, _ = stability_margins(L_dt, method=method)
+    assert_allclose(gm_dt, 2.0)
+    assert_allclose(wcg_dt, np.pi / 0.1)
+
+    # Positive real response at z=-1 must not be treated as a crossover
+    L_pos = tf([1], [1, 3], 1)
+    gm_pos, _, _, wcg_pos, _, _ = stability_margins(L_pos, method=method)
+    assert np.isinf(gm_pos)
+    assert np.isnan(wcg_pos)
+
+    # Zero at z=-1 gives L(-1)=0 -> infinite gain margin
+    L_zero = tf([1, 1], [1, -0.5], 1)
+    gm_zero, _, _, _, _, _ = stability_margins(L_zero, method=method)
+    assert np.isinf(gm_zero)
+
+
+def test_discrete_nyquist_gain_margin_returnall_and_frd_range():
+    """Verify returnall has no duplicates and restricted FRD range is respected."""
+    L = tf([1], [1, -1], 1)
+    gm_all, _, _, wcg_all, _, _ = stability_margins(L, returnall=True, method='poly')
+    assert len(wcg_all) == 1
+    assert_allclose(gm_all, [2.0])
+    assert_allclose(wcg_all, [np.pi])
+
+    # Explicitly restricted FRD frequency range (< pi/dt)
+    from control import FRD
+    omega = np.linspace(0.1, 2.5, 50)
+    frd_restricted = FRD(L, omega)
+    gm_r, _, _, wcg_r, _, _ = stability_margins(frd_restricted)
+    assert np.isinf(gm_r)
+    assert np.isnan(wcg_r)
+
+    # Multiple crossovers including Nyquist endpoint
+    den_m = np.polymul(np.polymul([1, -0.5], [1, 0.5]), [1, -0.8])
+    L_m = tf([1], den_m, 1)
+    gm_m, _, _, wcg_m, _, _ = stability_margins(L_m, returnall=True, method='poly')
+    assert len(wcg_m) == 2
+    assert_allclose(wcg_m[-1], np.pi)
+    assert_allclose(gm_m[-1], 1.35)
