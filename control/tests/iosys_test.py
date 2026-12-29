@@ -2419,3 +2419,43 @@ def test_signal_prefixing(fcn):
     assert sys.output_labels == ['yy[0]']
     if sys.nstates:
         assert sys.state_labels == ['xx[0]', 'xx[1]']
+
+
+def test_missing_raise_validation():
+    """Regression tests for validation checks that previously omitted `raise`."""
+    from control.iosys import _parse_spec
+
+    sys1 = ct.ss([[-1]], [[1]], [[1]], [[0]], name='sys1')
+    sys2 = ct.ss([[-2]], [[1]], [[1]], [[0]], name='sys2')
+
+    # control/iosys.py: _parse_spec out-of-range system and signal indices
+    with pytest.raises(ValueError, match="system index '-1' is out of range"):
+        _parse_spec([sys1], (-1, 0), 'input')
+    with pytest.raises(ValueError, match="system index '1' is out of range"):
+        _parse_spec([sys1], (1, 0), 'input')
+    with pytest.raises(ValueError, match="signal index '-1' is out of range"):
+        _parse_spec([sys1], (0, -1), 'input')
+    with pytest.raises(ValueError, match="signal index '5' is out of range"):
+        _parse_spec([sys1], (0, 5), 'input')
+
+    # control/nlsys.py: InterconnectedSystem map shape validation
+    ic = ct.interconnect([sys1, sys2], inputs=['sys1.u[0]'], outputs=['sys2.y[0]'])
+    with pytest.raises(ValueError, match="Connection map is not the right shape"):
+        ic.set_connect_map(np.zeros((1, 1)))
+    with pytest.raises(ValueError, match="Input map is not the right shape"):
+        ic.set_input_map(np.zeros((1, 1)))
+    with pytest.raises(ValueError, match="Output map is not the right shape"):
+        ic.set_output_map(np.zeros((1, 1)))
+
+    # control/freqplot.py: bode_plot conflicting share options & singular_values_response LTI check
+    with pytest.raises(ValueError, match="sharey cannot be present"):
+        ct.bode_plot(sys1, sharey=True, share_magnitude=True)
+    with pytest.raises(ValueError, match="sharex cannot be present"):
+        ct.bode_plot(sys1, sharex=True, share_frequency=True)
+    nlsys = ct.nlsys(lambda t, x, u, params: -x + u, states=1, inputs=1, outputs=1)
+    with pytest.raises(ValueError, match="singular values can only be computed for LTI systems"):
+        ct.singular_values_response([nlsys])
+
+    # control/pzmap.py: legacy plot=True with system list
+    with pytest.raises(TypeError, match="system lists not supported with legacy return values"):
+        ct.pzmap([sys1, sys2], plot=True)
