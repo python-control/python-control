@@ -1042,7 +1042,7 @@ class InterconnectedSystem(NonlinearIOSystem):
         """
         # Make sure the connection map is the right size
         if connect_map.shape != self.connect_map.shape:
-            ValueError("Connection map is not the right shape")
+            raise ValueError("Connection map is not the right shape")
         self.connect_map = connect_map
 
     def set_input_map(self, input_map):
@@ -1061,7 +1061,7 @@ class InterconnectedSystem(NonlinearIOSystem):
 
         # Make sure the input map is the right size
         if input_map.shape[0] != ninputs:
-            ValueError("Input map is not the right shape")
+            raise ValueError("Input map is not the right shape")
         self.input_map = input_map
         self.ninputs = input_map.shape[1]
 
@@ -1089,7 +1089,7 @@ class InterconnectedSystem(NonlinearIOSystem):
                 axis=1)
 
         if output_map.shape[1] != noutputs + ninputs:
-            ValueError("Output map is not the right shape")
+            raise ValueError("Output map is not the right shape")
         self.output_map = output_map
         self.noutputs = output_map.shape[0]
 
