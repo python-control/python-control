@@ -325,13 +325,13 @@ def bode_plot(
     # Use sharex and sharey as proxies for share_{magnitude, phase, frequency}
     if sharey is not None:
         if 'share_magnitude' in kwargs or 'share_phase' in kwargs:
-            ValueError(
+            raise ValueError(
                 "sharey cannot be present with share_magnitude/share_phase")
         kwargs['share_magnitude'] = sharey
         kwargs['share_phase'] = sharey
     if sharex is not None:
         if 'share_frequency' in kwargs:
-            ValueError(
+            raise ValueError(
                 "sharex cannot be present with share_frequency")
         kwargs['share_frequency'] = sharex
 
@@ -2381,7 +2381,7 @@ def singular_values_response(
     syslist = sysdata if isinstance(sysdata, (list, tuple)) else [sysdata]
 
     if any([not isinstance(sys, LTI) for sys in syslist]):
-        ValueError("singular values can only be computed for LTI systems")
+        raise ValueError("singular values can only be computed for LTI systems")
 
     # Compute the frequency responses for the systems
     responses = frequency_response(

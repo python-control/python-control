@@ -519,7 +519,7 @@ def pole_zero_plot(
         if len(data) == 1:
             return poles, zeros
         else:
-            TypeError("system lists not supported with legacy return values")
+            raise TypeError("system lists not supported with legacy return values")
 
     return ControlPlot(out, ax, fig, legend=legend)
 
