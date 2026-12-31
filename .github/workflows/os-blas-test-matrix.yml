@@ -335,7 +335,7 @@ jobs:
           else
             echo "Installing built conda package from local channel"
             conda install -c ./slycot-conda-pkgs slycot
-          fi	  
+          fi
           conda list
       - name: Test with pytest
         run: JOBNAME="$JOBNAME" pytest control/tests
